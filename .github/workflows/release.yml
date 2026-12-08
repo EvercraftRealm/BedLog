@@ -36,13 +36,18 @@ jobs:
           Compress-Archive -LiteralPath $runtime.FullName -DestinationPath $archivePath -CompressionLevel Optimal
           Move-Item -LiteralPath $archivePath -Destination $artifactPath
 
-          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $artifactPath).Hash.ToLowerInvariant()
-          "$hash  $artifactName" | Set-Content -NoNewline -Encoding ascii -LiteralPath "$artifactPath.sha256"
-
       - name: Publish GitHub release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          $ErrorActionPreference = 'Stop'
           $artifact = Get-ChildItem -LiteralPath './dist' -Filter '*.mcpack' | Select-Object -First 1
-          gh release create $env:GITHUB_REF_NAME $artifact.FullName "$($artifact.FullName).sha256" --generate-notes --title "BedLog $env:GITHUB_REF_NAME"
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $artifact.FullName).Hash.ToLowerInvariant()
+          $notesPath = Join-Path $env:RUNNER_TEMP 'bedlog-release-notes.md'
+          @(
+            '### SHA-256 checksum'
+            ''
+            ('`{0}`: `{1}`' -f $artifact.Name, $hash)
+          ) | Set-Content -Encoding utf8 -LiteralPath $notesPath
+          gh release create $env:GITHUB_REF_NAME $artifact.FullName --notes-file $notesPath --generate-notes --title "BedLog $env:GITHUB_REF_NAME"
