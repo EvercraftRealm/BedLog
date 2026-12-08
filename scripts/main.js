@@ -7,17 +7,22 @@ import {
 } from "@minecraft/server";
 import { normalizeLogInput, parseWriteMessage } from "./core.js";
 import { LogStore } from "./store.js";
+import { comparisonMode } from "./comparison-mode.js";
 import { openLogViewer } from "./ui.js";
 
 const store = new LogStore();
 const VIEWER_COMMAND = "blf:log";
 const LOG_EVENT = "blf:log";
 let ready = false;
+let preparingComparison = Boolean(comparisonMode);
 
 function openFromCommand(origin) {
   const player = origin.sourceEntity;
   if (!(player instanceof Player)) {
     return { status: CustomCommandStatus.Failure, message: "BedLog's viewer must be opened by a player." };
+  }
+  if (preparingComparison) {
+    return { status: CustomCommandStatus.Failure, message: "BedLog is preparing existing logs. Try again shortly." };
   }
   system.run(() => {
     openLogViewer(player, store).catch((error) => {
@@ -38,7 +43,17 @@ system.beforeEvents.startup.subscribe((event) => {
 });
 
 world.afterEvents.worldLoad.subscribe(() => {
-  store.load();
+  const loaded = store.load();
+  if (!loaded) return;
+  if (comparisonMode) {
+    store.prepareComparison(comparisonMode).then(({ segments, alreadyPrepared }) => {
+      preparingComparison = false;
+      const status = alreadyPrepared ? "Conversion already complete" : "Conversion complete";
+      const format = comparisonMode === "deflate" ? "DEFLATE" : "Compact JSON";
+      console.log(`[BedLog] ${status}. ${format} comparison ready (${segments} completed segments). Run /blf:log.`);
+    }).catch((error) => console.error(`[BedLog] Could not prepare comparison: ${error}`));
+    return;
+  }
   ready = true;
   store.add(normalizeLogInput({ source: "BedLog", level: "info", message: "BedLog started" }));
 });

@@ -23,10 +23,9 @@ The log viewer supports:
 
 - Newest-first paging with up to 50 entries per page
 - Logging-level, lookback period, source, and text filters
-- Up to 256,000 persistent entries with no performance impact
+- Up to 256,000 persistent entries
 
-Q: How are so many log entries handled performantly?
-A: Persistence is append-segmented. Each incoming log rewrites only the current segment (up to roughly 12,000 characters) and a small metadata property. Completed segments are immutable. Searches advance through older segments in small batches, yield between batches, and retain only the current 50-entry result page in memory. Searching through a full storage, with broad search terms, and an infinite lookback period, could take up to several minutes. However even in this worst case scenario, the world/server performance should never be impacted.
+BedLog compresses completed batches when it saves space. Existing logs stay readable, and the viewer loads logs as needed.
 
 ## Use the Framework
 

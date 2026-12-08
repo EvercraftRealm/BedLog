@@ -4,7 +4,7 @@
     "name": "Bedrock Logging Framework",
     "description": "Persistent logging API and operator log viewer",
     "uuid": "864499b1-3fd7-4fd1-9e40-d5c5a3306b45",
-    "version": [0, 1, 1],
+    "version": [0, 1, 2],
     "min_engine_version": [1, 26, 60]
   },
   "modules": [
@@ -13,7 +13,7 @@
       "type": "script",
       "language": "javascript",
       "uuid": "31d44783-6408-491f-8678-886fb6527be9",
-      "version": [0, 1, 1],
+      "version": [0, 1, 2],
       "entry": "scripts/main.js"
     }
   ],
