@@ -80,7 +80,6 @@ export class LogStore {
   #activeSegment = 0;
   #activeEntries = [];
   #compactSavings = 0;
-  #comparisonPrepared;
 
   load() {
     try {
@@ -130,31 +129,6 @@ export class LogStore {
       segments: completedSegments + 1,
       estimatedStorageBytes
     };
-  }
-
-  async prepareComparison(mode) {
-    const segments = this.#activeSegment - this.#firstSegment;
-    if (this.#comparisonPrepared === mode) return { segments, alreadyPrepared: true };
-    let savings = 0;
-    for (let index = this.#firstSegment; index < this.#activeSegment; index += 1) {
-      const stored = readStoredSegment(index);
-      const json = segmentCodec.decode(stored);
-      const data = JSON.parse(json);
-      if (!Array.isArray(data) && data?.format !== COMPACT_FORMAT) {
-        throw new Error(`Unknown log segment format at ${index}`);
-      }
-      const compact = Array.isArray(data) ? compactSegment(data) : json;
-      const encoded = compact === undefined
-        ? json
-        : mode === "deflate" ? segmentCodec.encode(compact) : compact;
-      if (encoded !== stored) world.setDynamicProperty(segmentKey(index), encoded);
-      savings += TARGET_SEGMENT_CHARS - encoded.length;
-      if ((index - this.#firstSegment + 1) % 4 === 0) await system.waitTicks(1);
-    }
-    this.#compactSavings = savings;
-    this.#comparisonPrepared = mode;
-    this.#persistMeta();
-    return { segments, alreadyPrepared: false };
   }
 
   async page({ cursor, limit = 50, filter = DEFAULT_PAGE_FILTER } = {}) {
@@ -224,7 +198,6 @@ export class LogStore {
     this.#sequence = Number(meta.sequence) || 0;
     this.#totalEntries = Number(meta.entries) || this.#activeEntries.length;
     this.#compactSavings = Number(meta.compactSavings) || 0;
-    this.#comparisonPrepared = meta.comparisonPrepared;
     this.#enforceRetention();
     this.#persistMeta();
   }
@@ -304,8 +277,7 @@ export class LogStore {
       firstSegment: this.#firstSegment,
       activeSegment: this.#activeSegment,
       entries: this.#totalEntries,
-      compactSavings: this.#compactSavings,
-      comparisonPrepared: this.#comparisonPrepared
+      compactSavings: this.#compactSavings
     }));
   }
 
@@ -316,7 +288,6 @@ export class LogStore {
     this.#activeSegment = 0;
     this.#activeEntries = [];
     this.#compactSavings = 0;
-    this.#comparisonPrepared = undefined;
   }
 }
 
